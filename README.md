@@ -1,89 +1,98 @@
+# Online Taxi App
 
-# Technical University of Moldova
+A console taxi application in Java, built step by step for the TMPS course (Tehnici și Mecanisme de Proiectare Software). A passenger requests a ride, the system finds the nearest driver, calculates the fare, and then follows the ride through its whole life: start, complete or cancel, with undo and automatic notifications.
 
-## Faculty of Computers, Informatics and Microelectronics
+## Labs overview
 
-### Laboratory Work No. 1
+| Lab | Topic | Patterns and principles |
+|---|---|---|
+| 1 | SOLID principles | Single Responsibility, Open/Closed, Dependency Inversion |
+| 2 | Creational patterns | Singleton, Builder, Factory Method |
+| 3 | Structural patterns | Decorator, Adapter, Proxy |
+| 4 | Behavioral patterns | State, Observer, Command |
 
-**Subject:** Tehnici și Mecanisme de Proiectare Software (TMPS)  
-**Project:** Online Store Application  
-**Mentor:** asist. univ. Istrati Daniel  
-**Student:** Cuibari Vladislav  
-**Group:** FAF-243
+## Lab 4: Behavioral patterns
 
----
+| Pattern | Classes | Purpose |
+|---|---|---|
+| State | `TrackedRide`, `RideState`, `AcceptedState`, `InProgressState`, `CompletedState`, `CancelledState` | A ride has a strict lifecycle. Each state decides which transitions are legal, with no `switch` on a status. |
+| Observer | `RideObserver`, `PassengerNotificationObserver`, `DriverAvailabilityObserver`, `AuditLogObserver` | Every status change is announced to subscribers, who can join or leave at runtime. |
+| Command | `RideCommand`, `RideCommandBase`, `StartRideCommand`, `CompleteRideCommand`, `CancelRideCommand`, `RideCommandInvoker` | Ride actions are objects: they can be rejected, recorded in a history and undone. |
 
-## Table of Contents
+### How the patterns work together
 
-## Table of Contents
+```
+Main -> RideCommandInvoker -> RideCommand -> TrackedRide (State) -> RideObservers
+                                                                      |
+                                                  SmsNotificationAdapter -> LegacySmsGateway
+```
 
-1. Introduction and Objectives
-2. Application Description
-3. Project Architecture
-4. Implementation Details
-5. SOLID Principles
-6. Testing and Validation
-7. Limitations and Future Development
-8. Conclusion
+A command changes the ride's state, the state change is announced to the observers, and the passenger observer sends its message through the SMS adapter from Lab 3. The ride itself is created through the Proxy, the Decorator fare chain and the Builder from the earlier labs.
 
----
+## Requirements
 
-## 1. Introduction
+JDK 11 or newer. No external libraries.
 
-This laboratory work presents the implementation of a simple online-store application written in Java. The project was created as a foundation that can be gradually extended throughout the semester with new functionality and software design techniques.
+## Build
 
-The application models a basic purchasing process. Products are created and added to a shopping cart, the cart subtotal is calculated, a discount policy is selected, checkout is performed, and the resulting order is stored in memory.
+```bash
+javac -d out $(find src test -name "*.java")
+```
 
-The main purpose is not to reproduce a complete commercial platform. Instead, the project demonstrates how a relatively small program can be divided into focused and extensible components by applying three SOLID principles:
+PowerShell:
 
-- Single Responsibility Principle;
+```powershell
+javac -d out (Get-ChildItem -Recurse -Filter *.java src,test).FullName
+```
 
-- Open/Closed Principle;
+## Run the demos
 
-- Dependency Inversion Principle.
+```bash
+java -cp out taxi.client.Main        # Lab 3 demo (structural patterns)
+java -cp out taxi.client.Lab4Main    # Lab 4 demo (behavioral patterns)
+```
 
-The implementation intentionally avoids unnecessary functionality such as real payment processing, authentication, networking. This keeps the first version understandable while preserving the possibility of future development.
+## Run the tests
 
-## 2. Purpose of the Laboratory Work
+```bash
+java -cp out taxi.PatternTests       # Lab 3 tests
+java -cp out taxi.BehavioralTests    # Lab 4 tests
+```
 
-The purpose of this laboratory work is to study and apply object-oriented design principles in a practical Java application.
+Each runner prints one `PASS` or `FAIL` line per test and a final count.
 
-The project demonstrates how responsibilities can be separated between classes, how new behavior can be added without modifying stable business logic, and how high-level services can depend on abstractions instead of specific implementations.
+## Project structure
 
-The laboratory work also develops practical knowledge of:
+```
+TMPS/
+├── README.md
+├── REPORT.md
+├── src/taxi/
+│   ├── client/         Main (Lab 3 demo), Lab4Main (Lab 4 demo)
+│   ├── domain/
+│   │   ├── models/     Location, Passenger, Driver, Ride, RideStatus, PaymentMethod,
+│   │   │               Vehicle, EconomyCar, PremiumCar, MinivanCar
+│   │   └── factory/    DriverFactory and the Economy, Premium, Minivan factories
+│   ├── patterns/
+│   │   ├── decorator/  adapter/  proxy/        Lab 3
+│   │   └── state/  observer/  command/         Lab 4
+│   ├── legacy/         LegacySmsGateway (third-party stand-in, never modified)
+│   ├── pricing/        FareCalculator and the tariffs
+│   ├── notification/   NotificationService and the console implementation
+│   ├── repository/     DriverRepository and the in-memory Singleton
+│   ├── matching/       DriverMatcher and the nearest-driver implementation
+│   └── service/        RideBooking, RideService
+└── test/taxi/          PatternTests, BehavioralTests
+```
 
-## 3. Project Objectives
+## Design notes
 
-The main objectives are:
+- **Open for extension.** A new ride state, a new reaction to ride changes or a new ride action is added by writing new classes only.
+- **Depends on abstractions.** The code that uses the patterns works with `RideState`, `RideObserver` and `RideCommand`, never with the concrete classes behind them.
+- **Behavior changes at runtime.** Commands are executed and undone while the program runs, transitions depend on the current state, and observers subscribe and unsubscribe at runtime.
 
-1. Create a small online-store domain using Java classes.
-2. Separate product, cart, discount, checkout, and storage responsibilities.
-3. Implement at least three SOLID principles.
-4. Make discount behavior extensible.
-5. Separate order storage from checkout logic.
-6. Validate incorrect data such as negative prices or quantities.
-7. Keep the application simple enough to understand and demonstrate.
-8. Prepare the architecture for future semester requirements.
+See `REPORT.md` for class diagrams, code snippets and test results.
 
-## 4. Application Description
+## Author
 
-The application simulates the following scenario:
-
-1. Three products are created: a mechanical keyboard and a wireless mouse.
-2. A new shopping cart is created.
-3. Products and their quantities are added to the cart.
-4. The subtotal is calculated from the price and quantity of each item.
-5. A percentage discount is selected.
-6. The checkout service validates the input.
-7. A new order with a unique identifier is created.
-8. The order is saved using an in-memory repository.
-9. The cart is cleared after a successful checkout.
-10. The order information is displayed to the user.
-
-## Conclusion
-
-In this laboratory work, I developed a simple online-store application in Java and applied three SOLID principles: **Single Responsibility**, **Open/Closed**, and **Dependency Inversion**.
-
-The application separates product management, cart operations, discount calculation, checkout, and order storage into focused components. This structure makes the code easier to understand, maintain, test, and extend.
-
-New discount types can be introduced without changing the checkout logic, while the in-memory repository can later be replaced with file or database storage. The project provides a clear foundation for implementing additional functionality and design patterns throughout the semester.
+Cuibari Vladislav, group FAF-243
